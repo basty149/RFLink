@@ -44,11 +44,13 @@
 
 boolean Plugin_083(byte function, char *string)
 {
-   // char dbuffer[64];
+#ifdef PLUGIN_083_DEBUG
+   char dbuffer[64];
+#endif
 
       if ( RawSignal.Number == DOOYA_PULSECOUNT_1 ) 
       {
-         byte bbuffer[128];
+         byte bbuffer[10];
 
 #ifdef PLUGIN_083_DEBUG
          sprintf_P(dbuffer, PSTR("Pulses %04d Multiply %04d Delay %04d : "), 
@@ -56,7 +58,7 @@ boolean Plugin_083(byte function, char *string)
          Serial.print(dbuffer);
 #endif
 
-         int buffer_index=0;
+         byte buffer_index = 0;
 
          // // Skip start [1] & [2] and end sequence
          for (int j = 3; j < RawSignal.Number-1; j+=8)
@@ -78,10 +80,12 @@ boolean Plugin_083(byte function, char *string)
                }
             }
 
+            if (buffer_index >= sizeof(bbuffer))
+               return false;
             bbuffer[buffer_index++]=short_bitstream;
 
 #ifdef PLUGIN_083_DEBUG
-            sprintf(dbuffer, "0x%x ", short_bitstream);
+            sprintf_P(dbuffer, PSTR("0x%x "), short_bitstream);
             Serial.print(dbuffer);
 #endif
          }
@@ -98,14 +102,14 @@ boolean Plugin_083(byte function, char *string)
           * [8-9] : COMMAND
           **/
 
-         long address = bbuffer[0]*0x100000
-                        +bbuffer[1]*0x10000
-                        +bbuffer[2]*0x1000
-                        +bbuffer[3]*0x100
-                        +bbuffer[4]*0x10
-                        +bbuffer[5];
+         uint32_t address = ((uint32_t)bbuffer[0] << 20)
+                            | ((uint32_t)bbuffer[1] << 16)
+                            | ((uint32_t)bbuffer[2] << 12)
+                            | ((uint32_t)bbuffer[3] << 8)
+                            | ((uint32_t)bbuffer[4] << 4)
+                            | bbuffer[5];
 
-         int command = bbuffer[8]*0x10+bbuffer[9];
+         byte command = bbuffer[8] * 0x10 + bbuffer[9];
          char * commandstring;
 
          switch (command)
@@ -187,7 +191,7 @@ void addHighLowSignalPulses(unsigned long high, unsigned long low,
    {
 #ifdef PLUGIN_083_DEBUG
       Serial.print(*(hexvalue+i));
-      Serial.print("(");
+      Serial.print(F("("));
 #endif
 
       byte value = hexchar2hexvalue(*(hexvalue+i));
@@ -196,7 +200,7 @@ void addHighLowSignalPulses(unsigned long high, unsigned long low,
          if ((value & B1000) == B1000)
          {
 #ifdef PLUGIN_083_DEBUG
-            Serial.print("1");
+            Serial.print(F("1"));
 #endif
             RawSignal.Pulses[(*currrentPulses)++] = high / RawSignal.Multiply;
             RawSignal.Pulses[(*currrentPulses)++] = low / RawSignal.Multiply;
@@ -204,7 +208,7 @@ void addHighLowSignalPulses(unsigned long high, unsigned long low,
          else
          {
 #ifdef PLUGIN_083_DEBUG
-            Serial.print("0");
+            Serial.print(F("0"));
 #endif
             RawSignal.Pulses[(*currrentPulses)++] = low / RawSignal.Multiply;
             RawSignal.Pulses[(*currrentPulses)++] = high / RawSignal.Multiply;
@@ -212,7 +216,7 @@ void addHighLowSignalPulses(unsigned long high, unsigned long low,
          value = value << 1;
       }
 #ifdef PLUGIN_083_DEBUG
-      Serial.print(")");
+      Serial.print(F(")"));
 #endif
 
       i++;
@@ -245,15 +249,13 @@ boolean PluginTX_083(byte function, char *string)
 {
 #ifdef PLUGIN_083_DEBUG
    Serial.println(F("PluginTX_083"));
+   char dbuffer[30];
 #endif
 
    boolean success = false;
-   unsigned long bitstream = 0L;
 
 #ifdef PLUGIN_083_DEBUG
-   char dbuffer[30] ;
-   sprintf_P(dbuffer, PSTR("%s"), string);
-   Serial.println(dbuffer);
+   Serial.println(string);
 #endif
 
    //20;XX;DEBUG;Pulses=82;Pulses(uSec)=4704,1472,192,608,192,608,512,288,192,608,512,288,192,608,512,288,512,320,192,608,512,288,192,608,192,608,192,608,192,608,192,608,192,640,512,288,512,320,192,640,192,640,512,288,192,640,192,608,192,640,192,640,192,608,192,640,192,640,512,320,512,320,512,320,512,352,160,640,192,640,192,640,512,320,512,320,512,320,512,320,192,4992;
@@ -266,10 +268,11 @@ boolean PluginTX_083(byte function, char *string)
    //
    // Pulses 0082 Multiply 0032 : 0x2 0xb 0x4 0x0 0xc 0x8 0x0 0xf 0x1 0xe END 069c;
 
-   if (strncasecmp(string + 3, "BrelMotor;", 10) == 0)
+   if (string && strlen(string) >= 13 &&
+       strncasecmp(string + 3, "BrelMotor;", 10) == 0)
    {
-      int command;
-      char *strings[10];
+      int command = 0;
+      char *strings[5];
       char *ptr = NULL;
 
       // Tokenize input string
@@ -277,9 +280,13 @@ boolean PluginTX_083(byte function, char *string)
       ptr = strtok(string, ";");  // takes a list of delimiters
       while(ptr != NULL)
       {
+         if (index >= sizeof(strings) / sizeof(strings[0]))
+            return false;
          strings[index++] = ptr;
          ptr = strtok(NULL, ";");  // takes a list of delimiters
       }
+      if (index != sizeof(strings) / sizeof(strings[0]))
+         return false;
 
       char * address = strings[2]; 
       char * subaddress = strings[3];
@@ -313,8 +320,30 @@ boolean PluginTX_083(byte function, char *string)
       if (command == 0)
          return false;
 
+      const size_t addressLength = strlen(address);
+      if (addressLength == 0 || addressLength > 6)
+         return false;
+      for (size_t i = 0; i < addressLength; i++)
+         if (hexchar2hexvalue(address[i]) > 0x0F)
+            return false;
+
+      const size_t subaddressLength = strlen(subaddress);
+      if (subaddressLength == 0 || subaddressLength > 2)
+         return false;
+      for (size_t i = 0; i < subaddressLength; i++)
+         if (hexchar2hexvalue(subaddress[i]) > 0x0F)
+            return false;
+      char buffersubaddress[3] = {'0', '0', '\0'};
+      if (subaddressLength == 1)
+         buffersubaddress[1] = subaddress[0];
+      else
+      {
+         buffersubaddress[0] = subaddress[0];
+         buffersubaddress[1] = subaddress[1];
+      }
+
 #ifdef PLUGIN_083_DEBUG
-      sprintf_P(dbuffer, PSTR("Send BrelMotor %s %s %s"), address, subaddress, command);
+      sprintf_P(dbuffer, PSTR("Send BrelMotor %s %s %02x"), address, subaddress, command);
       Serial.println(dbuffer);
 #endif
 
@@ -330,11 +359,6 @@ boolean PluginTX_083(byte function, char *string)
       addHighLowSignalPulses(DOOYA_RFHIGH, DOOYA_RFLOW, address, &currentPulses);
 
       // Pad subaddress on 2 DIGITS ZERO PADD
-      char buffersubaddress[3];
-      sprintf_P(buffersubaddress, PSTR("%2s"), subaddress);
-      if (buffersubaddress[0] == ' ') {
-         buffersubaddress[0]='0';
-      }
       addHighLowSignalPulses(DOOYA_RFHIGH, DOOYA_RFLOW, buffersubaddress, &currentPulses);
 
       char buffercommand[3];

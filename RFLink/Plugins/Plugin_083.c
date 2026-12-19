@@ -44,7 +44,7 @@
 
 boolean Plugin_083(byte function, char *string)
 {
-   char dbuffer[64];
+   // char dbuffer[64];
 
       if ( RawSignal.Number == DOOYA_PULSECOUNT_1 ) 
       {

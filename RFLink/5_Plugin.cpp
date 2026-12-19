@@ -373,7 +373,7 @@ boolean QRFUDebug = QRFUDebug_0; // debug RF signals with plugin 254 but no mult
 #include "./Plugins/Plugin_084.c"
 #endif
 
-#ifdef PLUGIN_085
+#ifdef PLUGIN_TX_085
 #include "./Plugins/Plugin_085.c"
 #endif
 
@@ -1309,15 +1309,6 @@ void PluginInit(void)
 #endif
   Plugin_State[x] = P_Enabled;
   Plugin_ptr[x++] = &Plugin_084;
-#endif
-
-#ifdef PLUGIN_085
-  Plugin_id[x] = 85;
-#ifndef ARDUINO_AVR_UNO
-  Plugin_Description[x] = PLUGIN_DESC_085;
-#endif
-  Plugin_State[x] = P_Enabled;
-  Plugin_ptr[x++] = &Plugin_085;
 #endif
 
 #ifdef PLUGIN_086

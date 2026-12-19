@@ -125,6 +125,7 @@
 // #define PLUGIN_TX_080           // Flamingo FA20 / KD101 smoke detector
 // #define PLUGIN_TX_082           // Mertik Maxitrol / Dru fireplace
 #define PLUGIN_TX_083           // BrelMotor
+#define PLUGIN_TX_085           // EverBlu water meters
 // -------------------
 //       -=#=-
 // -------------------

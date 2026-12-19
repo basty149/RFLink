@@ -46,9 +46,9 @@ sur les signaux 5 V émis par l'UNO vers le CC1101, pas sur MISO ou GDO0.
   assemble le champ `METER` comme une chaîne dans `pbuffer`, afin de préserver
   les litres 32 bits sans changer cette API partagée.
 - `RFLink/Plugins/_Plugin_Config_01.h` contient l'activation TX générale.
-  Dans `RFLink/Plugins/_Plugin_Config_01_uno.h`, la ligne
-  `PLUGIN_TX_085` est actuellement commentée : le plugin est donc désactivé
-  dans la configuration UNO tant que cette ligne n'est pas activée.
+  Le profil `RFLink/Plugins/_Plugin_Config_01_uno.h` n'active pas
+  `PLUGIN_TX_085`; le plugin n'est donc pas inclus dans le firmware UNO par
+  défaut.
 
 ## Commandes prises en charge
 
@@ -129,6 +129,5 @@ réserve.
   n'était pas disponible dans l'environnement de travail.
 - Les échanges RF, les niveaux électriques et la détection de fréquence
   doivent donc encore être validés sur le montage physique.
-- Actuellement, `PLUGIN_TX_085` est commenté dans
-  `_Plugin_Config_01_uno.h`; il faut l'activer pour compiler cette cible avec
-  EverBlu.
+- Il faut activer `PLUGIN_TX_085` dans `_Plugin_Config_01_uno.h` pour inclure
+  EverBlu dans le firmware UNO.

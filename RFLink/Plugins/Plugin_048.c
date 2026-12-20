@@ -42,6 +42,11 @@
 #ifdef PLUGIN_048
 #include "../4_Display.h"
 
+// V2 accepts variable-length frames; V1 and V3 have fixed decoded lengths.
+static byte osv1Data[5];
+static byte osv2Data[25];
+static byte osv3Data[11];
+
 /*
  * Many devices use 160 bits, known exceptions:
  * 0xEA4c         136 bits  // TH132N
@@ -58,7 +63,9 @@
 class DecodeOOK
 {
 protected:
-   byte total_bits, bits, flip, state, pos, data[25];
+   byte total_bits, bits, flip, state, pos;
+   byte *data;
+   byte dataSize;
    virtual char decode(word width) = 0;
 
 public:
@@ -73,7 +80,7 @@ public:
       DONE
    };
    // -------------------------------------
-   DecodeOOK() { resetDecoder(); }
+   DecodeOOK(byte *buffer, byte bufferSize) : data(buffer), dataSize(bufferSize) { resetDecoder(); }
    // -------------------------------------
    bool nextPulse(word width)
    {
@@ -116,7 +123,7 @@ public:
       if (++bits >= 8)
       {
          bits = 0;
-         if (++pos >= sizeof data)
+         if (++pos >= dataSize)
          {
             resetDecoder();
             return;
@@ -224,7 +231,7 @@ class OregonDecoderV1_org : public DecodeOOK {
 class OregonDecoderV1 : public DecodeOOK
 {
 public:
-   OregonDecoderV1() {}
+   OregonDecoderV1() : DecodeOOK(osv1Data, sizeof(osv1Data)) {}
    virtual char decode(word width)
    {
       if (900 <= width && width < 3400)
@@ -293,7 +300,7 @@ public:
 class OregonDecoderV2 : public DecodeOOK
 {
 public:
-   OregonDecoderV2() {}
+   OregonDecoderV2() : DecodeOOK(osv2Data, sizeof(osv2Data)) {}
 
    // -------------------------------------
    // add one bit to the packet data buffer
@@ -306,7 +313,7 @@ public:
       }
       total_bits++;
       pos = total_bits >> 4;
-      if (pos >= sizeof data)
+      if (pos >= dataSize)
       {
          resetDecoder();
          return;
@@ -382,7 +389,7 @@ public:
 class OregonDecoderV3 : public DecodeOOK
 {
 public:
-   OregonDecoderV3() {}
+   OregonDecoderV3() : DecodeOOK(osv3Data, sizeof(osv3Data)) {}
    // -------------------------------------
    // add one bit to the packet data buffer
    // -------------------------------------
@@ -391,7 +398,7 @@ public:
       data[pos] = (data[pos] >> 1) | (value ? 0x80 : 00);
       total_bits++;
       pos = total_bits >> 3;
-      if (pos >= sizeof data)
+      if (pos >= dataSize)
       {
          resetDecoder();
          return;
@@ -443,7 +450,6 @@ OregonDecoderV1 orscV1;
 OregonDecoderV2 orscV2;
 OregonDecoderV3 orscV3;
 
-volatile word pulse;
 // =====================================================================================================
 // =====================================================================================================
 byte osdata[13];
@@ -512,24 +518,6 @@ byte checksum(byte type, int count, byte check)
    return 1;
 }
 
-void PrintHexByte(byte value) 
-{
-   char buffer[3];
-   sprintf_P(buffer, "%2x", value);
-   printf(buffer);
-}
-
-void PrintHex8(byte data[], unsigned int size) 
-{
-   char buffer[size+1];
-   for (unsigned int i=0; i<size; i++)
-   {
-   sprintf_P(buffer, "%1x", data[i]);
-
-   }
-   printf(buffer);
-}
-
 // =====================================================================================================
 boolean Plugin_048(byte function, char *string)
 {
@@ -541,17 +529,17 @@ boolean Plugin_048(byte function, char *string)
 
    int temp = 0;
    byte hum = 0;
-   int comfort = 0;
+   byte comfort = 0;
    int baro = 0;
-   int forecast = 0;
-   int uv = 0;
+   byte forecast = 0;
+   byte uv = 0;
    int wdir = 0;
    int wspeed = 0;
    int awspeed = 0;
    int rain = 0;
-   int raintot = 0;
+   byte raintot = 0;
 
-   word p = pulse;
+   word p;
    // ==================================================================================
    for (int x = 1; x < RawSignal.Number; x++)
    {
@@ -736,7 +724,7 @@ boolean Plugin_048(byte function, char *string)
       hum = ((osdata[7] & 0x0F) * 10) + (osdata[6] >> 4);
 
       //0: normal, 4: comfortable, 8: dry, C: wet
-      int tmp_comfort = osdata[7] >> 4;
+      byte tmp_comfort = osdata[7] >> 4;
       if (tmp_comfort == 0x00)
          comfort = 0;
       else if (tmp_comfort == 0x04)
@@ -750,7 +738,7 @@ boolean Plugin_048(byte function, char *string)
       baro = (osdata[8] + 856); // max value = 1111 / 0x457
 
       //2: cloudy, 3: rainy, 6: partly cloudy, C: sunny
-      int tmp_forecast = osdata[9] >> 4;
+      byte tmp_forecast = osdata[9] >> 4;
       if (tmp_forecast == 0x02)
          forecast = 3;
       else if (tmp_forecast == 0x03)

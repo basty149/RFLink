@@ -242,14 +242,14 @@ boolean CheckCmd()
 
   } // if > 7
   if (ValidCommand != 0)
-  {
-    display_Header();
-    if (ValidCommand == 1)
-      display_Name(PSTR("OK"));
-    else
-      display_Name(PSTR("CMD UNKNOWN"));
-    display_Footer();
-  }
+    {
+      display_Header();
+      if (ValidCommand == 1)
+        display_Name(PSTR("OK"));
+      else
+        display_Name(PSTR("CMD UNKNOWN"));
+      display_Footer();
+    }
   InputBuffer_Serial[0] = 0; // serial data has been processed.
   ValidCommand = 0;
   return true;

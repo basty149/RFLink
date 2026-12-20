@@ -55,7 +55,6 @@ boolean Plugin_061(byte function, char *string)
    if (RawSignal.Pulses[0] == 63)
       return false; // No need to test, packet for plugin 63
    unsigned long bitstream = 0L;
-   unsigned long bitstream2 = 0L;
    //==================================================================================
    // Get all 24 bits
    //==================================================================================
@@ -96,8 +95,7 @@ boolean Plugin_061(byte function, char *string)
       return true;
    }
    //==================================================================================
-   bitstream2 = (bitstream) >> 16;
-   if ((bitstream2) == 0xff)
+   if ((bitstream >> 16) == 0xff)
    {
       if ((bitstream & 0xffff) == 0xff)
          return false;

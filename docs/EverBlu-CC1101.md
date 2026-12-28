@@ -87,6 +87,13 @@ Le plugin balaie de 433.7600 MHz par pas de 0.0005 MHz, sur 260 positions
 (jusqu'à 433.8895 MHz). À la première réponse de compteur jugée valide, il
 enregistre l'index de fréquence en EEPROM puis répond `20;<séquence>;OK;`.
 Si le test échoue, il renvoie `CMD=OFF` dans une réponse EverBlu.
+Les traces de progression sont désactivées par défaut. Pour les activer,
+décommenter `#define EVERBLU_PAIR_DEBUG` au début de
+`RFLink/Plugins/Plugin_085.c`, puis recompiler. Les traces apparaissent dans la
+console série sous le préfixe `[EverBlu PAIR]`, tous les dix essais. Elles
+partagent l'UART avec les messages RFLink et ne doivent être activées que pour
+le diagnostic, car elles peuvent perturber un logiciel qui interprète les
+lignes série.
 
 ### Lecture du compteur
 

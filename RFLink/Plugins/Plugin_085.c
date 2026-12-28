@@ -8,6 +8,9 @@
 #include "../EverBlu/cc1101.h"
 #include "../EverBlu/everblu_meters.h"
 
+// Uncomment to enable serial diagnostics for the EverBlu pairing scan.
+// #define EVERBLU_PAIR_DEBUG
+
 #define EVERBLU_PLUGIN_ID 085
 #define PLUGIN_DESC_085 PSTR("EverBlu")
 
@@ -114,24 +117,51 @@ boolean PluginTX_085(byte function, char *string)
 
   if (strcmp(fields[4], "1") == 0 && strcmp(fields[5], "PAIR") == 0)
   {
+#ifdef EVERBLU_PAIR_DEBUG
+    Serial.println(F("[EverBlu PAIR] Initializing CC1101"));
+#endif
     if (!cc1101_init(EVERBLU_FREQUENCY_FIRST))
     {
+#ifdef EVERBLU_PAIR_DEBUG
+      Serial.println(F("[EverBlu PAIR] CC1101 initialization failed"));
+#endif
       EverBluAppendCommandResult(fields[3], "1", "OFF");
       return true;
     }
+#ifdef EVERBLU_PAIR_DEBUG
+    Serial.print(F("[EverBlu PAIR] Scanning "));
+    Serial.print(EVERBLU_FREQUENCY_COUNT);
+    Serial.println(F(" frequencies"));
+#endif
     tmeter_data meter;
     for (uint16_t index = 0; index < EVERBLU_FREQUENCY_COUNT; ++index)
     {
+#ifdef EVERBLU_PAIR_DEBUG
+      if (index == 0 || (index + 1) % 10 == 0)
+      {
+        Serial.print(F("[EverBlu PAIR] Scan position "));
+        Serial.print(index + 1);
+        Serial.print('/');
+        Serial.println(EVERBLU_FREQUENCY_COUNT);
+      }
+#endif
       if (get_meter_data_at(everblu_frequency_for_index(index), meter) &&
           meter.valid)
       {
         everblu_save_frequency_index(index);
+#ifdef EVERBLU_PAIR_DEBUG
+        Serial.print(F("[EverBlu PAIR] Meter found at scan position "));
+        Serial.println(index + 1);
+#endif
         display_Header();
         display_Name(PSTR("OK"));
         display_Footer();
         return true;
       }
     }
+#ifdef EVERBLU_PAIR_DEBUG
+    Serial.println(F("[EverBlu PAIR] No meter found"));
+#endif
     EverBluAppendCommandResult(fields[3], "1", "OFF");
     return true;
   }

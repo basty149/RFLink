@@ -110,7 +110,7 @@ boolean Plugin_083(byte function, char *string)
                             | bbuffer[5];
 
          byte command = bbuffer[8] * 0x10 + bbuffer[9];
-         char * commandstring;
+         const char * commandstring;
 
          switch (command)
          {

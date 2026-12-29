@@ -2,3 +2,6 @@
 .vscode
 pictures/Full size/
 RFLink/6_Credentials.h
+backup_flash_arduino.hex
+backup_flash.hex
+firmware.map

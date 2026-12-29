@@ -1,28 +1,43 @@
 # Integration du CC1101 et du protocole EverBlu
 
 Cette page consigne l'integration du CC1101 et la prise en charge d'un compteur
-d'eau EverBlu dans RFLink, pour le montage Arduino UNO decrit ci-dessous.
+d'eau EverBlu dans RFLink, pour les montages Arduino UNO, Mega et Wemos/LOLIN
+D1 mini ESP8266 décrits ci-dessous.
 
 ## Matériel et câblage
 
-| CC1101 | Fonction | Arduino UNO | Adaptation de niveau |
-| --- | --- | --- | --- |
-| Pin 1 | GND | GND | Direct |
-| Pin 2 | VCC | 3.3 V | Direct |
-| Pin 3 | GDO0 | D3 | Direct (sortie 3.3 V du CC1101) |
-| Pin 4 | CSN | D9 | Pont diviseur, R1 = 1 kΩ / R2 = 2.2 kΩ |
-| Pin 5 | SCK | D13 | Pont diviseur, R1 = 1 kΩ / R2 = 2.2 kΩ |
-| Pin 6 | MOSI | D11 | Pont diviseur, R1 = 1 kΩ / R2 = 2.2 kΩ |
-| Pin 7 | MISO | D12 | Direct |
-| Pin 8 | GDO2 | Non connecté | Laisser libre |
+| CC1101 | Fonction | Arduino UNO | Arduino Mega 2560 | Wemos/LOLIN D1 mini ESP8266 | Adaptation de niveau |
+| --- | --- | --- | --- | --- | --- |
+| Pin 1 | GND | GND | GND | GND | Direct |
+| Pin 2 | VCC | 3.3 V | 3.3 V | 3.3 V | Direct |
+| Pin 3 | GDO0 | D3 | D3 | D1 / GPIO5 | Direct (sortie 3.3 V du CC1101) |
+| Pin 4 | CSN | D9 | D9 | D8 / GPIO15 | UNO/Mega : pont 1 kΩ / 2 kΩ; D1 mini : direct |
+| Pin 5 | SCK | D13 | D52 | D5 / GPIO14 | UNO/Mega : pont 1 kΩ / 2 kΩ; D1 mini : direct |
+| Pin 6 | MOSI | D11 | D51 | D7 / GPIO13 | UNO/Mega : pont 1 kΩ / 2 kΩ; D1 mini : direct |
+| Pin 7 | MISO | D12 | D50 | D6 / GPIO12 | Direct |
+| Pin 8 | GDO2 | Non connecté | Non connecté | Non connecté | Laisser libre |
 
-Le SPI matériel de l'UNO utilise D11, D12 et D13. D10 doit également rester
-configurée en sortie pour que l'ATmega328P conserve le rôle de maître SPI,
-bien que le CSN du CC1101 soit raccordé à D9. Ces broches et le GDO0 sont
-définis dans `RFLink/EverBlu/cc1101.cpp`.
+Le SPI matériel de l'UNO utilise D11, D12 et D13; celui du Mega 2560 utilise
+D51 (MOSI), D50 (MISO) et D52 (SCK). La broche SS matérielle doit rester en
+sortie pour conserver le mode maître : D10 sur l'UNO et D53 sur le Mega. Elle
+n'est pas le CSN du CC1101, raccordé à D9 sur les deux cartes. Les affectations
+CC1101 sont centralisées dans `RFLink/1_Radio.h`; le pilote les utilise et
+`SPI.begin()` initialise les broches SPI matérielles.
 
-Le CC1101 est alimenté en 3.3 V. Les résistances de niveau ne sont requises que
-sur les signaux 5 V émis par l'UNO vers le CC1101, pas sur MISO ou GDO0.
+Le CC1101 est alimenté en 3.3 V. Pour chaque pont, placer la résistance de 1 kΩ
+en série entre la broche 5 V de l'Arduino et l'entrée CC1101, puis la résistance
+de 2 kΩ entre cette entrée et GND. Cela abaisse environ 5 V à 3.3 V. Les ponts
+ne sont requis que sur CSN, SCK et MOSI, pas sur MISO ou GDO0.
+Sur le D1 mini, le SPI matériel utilise D5/D6/D7 et les signaux 3.3 V sont
+raccordés directement, sans pont diviseur. D8/GPIO15 (CSN) est une broche de
+démarrage et doit rester LOW pendant le reset; ne pas ajouter de pull-up sur
+CSN. Après le démarrage, le firmware configure CSN en sortie et le maintient
+HIGH au repos.
+
+Pour utiliser aussi le RXB6 et le FS1000A sur ce D1 mini, RFLink affecte RXB6
+DATA à D0/GPIO16 et FS1000A DATA à D2/GPIO4. Ces deux modules doivent être
+alimentés directement, car les sorties de commande d'alimentation sont
+désactivées afin de libérer D5/D7 pour le SPI. Relier toutes les masses.
 
 ## Fichiers et responsabilités
 
@@ -87,13 +102,16 @@ Le plugin balaie de 433.7600 MHz par pas de 0.0005 MHz, sur 260 positions
 (jusqu'à 433.8895 MHz). À la première réponse de compteur jugée valide, il
 enregistre l'index de fréquence en EEPROM puis répond `20;<séquence>;OK;`.
 Si le test échoue, il renvoie `CMD=OFF` dans une réponse EverBlu.
-Les traces de progression sont désactivées par défaut. Pour les activer,
-décommenter `#define EVERBLU_PAIR_DEBUG` au début de
-`RFLink/Plugins/Plugin_085.c`, puis recompiler. Les traces apparaissent dans la
-console série sous le préfixe `[EverBlu PAIR]`, tous les dix essais. Elles
-partagent l'UART avec les messages RFLink et ne doivent être activées que pour
-le diagnostic, car elles peuvent perturber un logiciel qui interprète les
-lignes série.
+À chaque fréquence, le pilote envoie la séquence de réveil et la requête.
+Chaque réponse (acquittement puis rapport compteur) est reçue en deux phases :
+détection du premier synchronisme `55 50` à 2,4 kbit/s, puis reconfiguration
+sur `FF F0` à 9,59 kbit/s pour capturer les données.
+Les traces de progression sont activées par `EVERBLU_PAIR_DEBUG` dans
+`RFLink/Plugins/Plugin_085.c`. Elles apparaissent dans la console série sous
+le préfixe `[EverBlu PAIR]`, tous les dix essais. Pour les désactiver,
+commenter cette définition puis recompiler. Elles partagent l'UART avec les
+messages RFLink et peuvent perturber un logiciel qui interprète les lignes
+série.
 
 ### Lecture du compteur
 
@@ -121,9 +139,10 @@ un système externe d'envoyer la commande de lecture au rythme voulu.
 La fréquence est stockée comme un index 16 bits aux adresses EEPROM 0 et 1.
 Les 260 valeurs valides sont reconstruites à partir de la fréquence initiale
 et du pas; les valeurs non valides et les index hors plage sont rejetés.
-Cette disposition est destinée à l'EEPROM matérielle de l'UNO. Avant d'utiliser
-ces deux adresses, vérifier qu'aucune autre fonctionnalité du montage ne les
-réserve.
+L'UNO et le Mega utilisent leur EEPROM matérielle. L'ESP32 et l'ESP8266
+initialisent l'émulation EEPROM sur flash avant lecture/écriture et valident
+l'écriture avec `commit()`. Avant d'utiliser ces deux adresses, vérifier
+qu'aucune autre fonctionnalité du montage ne les réserve.
 
 ## Validation et limites connues
 
@@ -132,8 +151,10 @@ réserve.
 - Le chemin série ajoute la réponse générique RFLink `OK` après l'exécution
   reconnue d'un plugin TX. Les réponses protocole produites par EverBlu dans
   `pbuffer` peuvent donc être suivies de cet acquittement générique.
-- La compilation PlatformIO UNO n'a pas été confirmée : la commande `pio`
-  n'était pas disponible dans l'environnement de travail.
+- Les compilations PlatformIO UNO, Mega, ESP32 et D1 mini ont été vérifiées.
+- Les traces de pairing et les messages RFLink partagent l'UART; `stderr` ne
+  constitue pas un canal distinct sur ces cartes Arduino sans redirection
+  explicite vers une autre interface.
 - Les échanges RF, les niveaux électriques et la détection de fréquence
   doivent donc encore être validés sur le montage physique.
 - Il faut activer `PLUGIN_TX_085` dans `_Plugin_Config_01_uno.h` pour inclure

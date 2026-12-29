@@ -19,7 +19,7 @@ void setMHZ(float mhz);
 bool get_meter_data(tmeter_data &data);
 bool get_meter_data_at(float mhz, tmeter_data &data);
 bool everblu_get_frequency_index(uint16_t &index);
-void everblu_save_frequency_index(uint16_t index);
+bool everblu_save_frequency_index(uint16_t index);
 float everblu_frequency_for_index(uint16_t index);
 
 #endif

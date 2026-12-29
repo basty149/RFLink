@@ -75,7 +75,7 @@ uint8_t decode_4bitpbit_serial(const uint8_t *input, size_t inputLength,
 {
   size_t outBits = 0;
   uint8_t outBytes = 0;
-  uint16_t run = 0;
+  uint8_t run = 0;
   uint8_t polarity = inputLength ? (input[0] & 0x80) : 0;
   int8_t pending = 0;
   if (!inputLength || !outputCapacity)
@@ -91,7 +91,7 @@ uint8_t decode_4bitpbit_serial(const uint8_t *input, size_t inputLength,
       else if (run == 1)
       {
         polarity = current & 0x80;
-        run = (uint16_t)(pending + 1);
+        run = (uint8_t)(pending + 1);
       }
       else
       {
@@ -108,11 +108,8 @@ uint8_t decode_4bitpbit_serial(const uint8_t *input, size_t inputLength,
             output[outBytes] |= polarity;
           }
           ++outBits;
-          if ((outBits == 10 && !polarity) ||
-              (outBits >= 11 && !polarity))
+          if (outBits >= 11 && !polarity)
           {
-            if (outBits == 10)
-              return 0;
             outBits = 0;
             if (++outBytes >= outputCapacity)
               return outBytes;
